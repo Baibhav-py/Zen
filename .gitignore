@@ -1,0 +1,26 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+
+# Logs
+*.log
+
+# Local development
+.DS_Store
+Thumbs.db
+
+# Tooling and generated files
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.freebuff/
