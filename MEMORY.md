@@ -103,7 +103,7 @@ The following stack was previously proposed as a practical baseline. **Treat it 
 | Styling | Tailwind CSS | Proposed |
 | UI components | shadcn/ui, Lucide | Proposed |
 | Backend/data | Supabase PostgreSQL | Proposed |
-| Authentication | Supabase Auth | Proposed |
+| Authentication | Supabase Auth, email + password | Accepted (DEC-006) |
 | File storage | Supabase Storage | Proposed |
 | Runtime validation | Zod | Proposed |
 | Forms | React Hook Form | Proposed |
@@ -111,9 +111,9 @@ The following stack was previously proposed as a practical baseline. **Treat it 
 | AI | Server-side LLM provider integration | Provider undecided |
 | Hosting | Vercel | Proposed |
 | Version control | Git and GitHub | Proposed |
-| Testing | Unit, integration and browser-based tests | Tooling undecided |
+| Testing | Node.js built-in test runner for unit tests; integration and browser test tooling undecided | Partially decided |
 
-Do not assume a package is installed merely because it appears in this table. Inspect `package.json`, lockfiles, environment configuration, and repository state.
+Only the authentication and unit-test entries above are accepted so far. The other rows remain proposed pending owner approval. Do not assume a package is installed merely because it appears in this table. Inspect `package.json`, lockfiles, environment configuration, and repository state.
 
 ## 6. Data model direction
 
@@ -189,18 +189,25 @@ See `AGENTS.md` for mandatory implementation rules.
 
 ## 10. Current implementation status
 
-**Known from project planning context only; not independently verified against the current local repository:**
+**Verified against the local repository on 2026-12-27:**
 
-- Product requirements and feature prioritisation have been discussed.
-- A modular-monolith direction and a proposed web stack have been discussed.
-- Engineering governance documents are being established.
-- No reliable claim is made here about the current source-code completion, database setup, migrations, deployment, or installed packages.
+- Next.js foundation (Issue #1): **Implemented** — Next.js 16.5.3 App Router, TypeScript strict mode, Tailwind CSS, lint, typecheck, and build scripts.
+- Supabase email/password authentication (Issue #2): **Implemented in code** — signup, login, logout, server-side dashboard protection using `supabase.auth.getUser()`, and Next.js 16 Proxy session refresh.
+- Authentication unit tests: **Tested** — `npm test` (Node.js built-in test runner) covers validation, safe error mapping, route redirect rules, logout scope, and the demo-login pending state.
+- Live Supabase signup/login/logout and protected dashboard access: **Not verified** — needs real Supabase credentials in `.env.local`.
+- Demo login: **In progress (pending)** — server-side action and disabled UI state exist; the dedicated demo account, demo environment values, and demo RLS policies do not exist yet.
+- Dashboards, tasks, focus/break timers, database schema and migrations, product APIs, AI features: **Not started**.
+- Deployment: **Not started**.
 
 Update this section after inspecting the repository. Use explicit labels such as `Not started`, `In progress`, `Implemented`, `Tested`, and `Deployed`. Do not mark a feature implemented merely because a plan or mockup exists.
 
 ## 11. Known risks and open questions
 
 Resolve these before the relevant implementation or public release:
+
+- Create a dedicated Supabase demo user and reviewed, tested RLS policies before enabling Demo Login or claiming demo data isolation.
+- Configure Supabase email-confirmation behaviour and the Auth Site URL for each environment.
+- Review authentication rate limits and abuse controls before public release.
 
 - Confirm the final framework, hosting, database, and package versions.
 - Confirm the final database schema and RLS policy model.

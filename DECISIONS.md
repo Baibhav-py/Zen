@@ -206,6 +206,37 @@ The proposed tools provide an integrated path for a TypeScript web application, 
 ### Related records
 - Files: `MEMORY.md`; `WORKFLOWS.md`.
 
+## DEC-006 — Use Supabase Auth with email and password
+
+- **Date:** TBD
+- **Status:** accepted
+- **Owner/approver:** Project owner (approved in the Issue #2 task brief; exact approval date not recorded)
+- **Area:** Architecture | Security
+
+### Context and problem
+ZenStudy needs an authentication foundation for email/password login, signup, logout, and server-side protection of dashboard routes, while keeping credentials and provider details off the browser.
+
+### Options considered
+1. Supabase Auth with the official `@supabase/ssr` integration — aligns with the proposed Supabase stack, supports cookie-based server sessions in Next.js, and needs no custom password storage.
+2. A custom credential system — adds password hashing, reset flows, and session security work without an accepted decision to own that risk.
+3. A different hosted auth provider — possible, but no alternative was evaluated or approved.
+
+### Selected decision
+Use Supabase Auth with email and password through `@supabase/supabase-js` and `@supabase/ssr`. Keep session refresh in the Next.js 16 Proxy and verify users on the server with `supabase.auth.getUser()` for protected dashboard routes. Prepare Demo Login with server-only environment variables and a dedicated demo user; do not activate it until the demo account and RLS policies exist.
+
+### Reasoning
+This follows the repository's proposed Supabase direction and the approved authentication choices for Issue #2. Server-side session verification avoids trusting client state for route protection. Keeping demo credentials server-only prevents exposing them in browser bundles.
+
+### Consequences
+- Positive consequences: working email/password signup, login, and logout; server-checked dashboard access; no new database schema or ORM needed for auth.
+- Trade-offs: the app now depends on a Supabase project and its email-confirmation settings; the demo login stays disabled until setup is complete.
+- Required follow-up: create the dedicated demo Supabase user, configure its environment variables, define and test demo data RLS policies, and review rate limiting and email-confirmation settings before public release.
+
+### Related records
+- Requirements: Issue #2; PRD authentication requirements.
+- Files/modules: `src/lib/supabase/`, `src/features/identity/`, `src/proxy.ts`, `src/app/(auth)/`, `src/app/(dashboard)/layout.tsx`.
+- Supersedes / superseded by: records acceptance of the authentication part of DEC-005; the rest of DEC-005 remains proposed.
+
 ## 4. Decision maintenance rules
 
 - Never delete a historical decision simply because it is no longer current; mark it `superseded` or `rejected`.
