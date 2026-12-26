@@ -43,6 +43,9 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!isConfigured) {
+      return;
+    }
     const formData = new FormData(event.currentTarget);
     const validation = validateLoginInput({
       email: String(formData.get("email") ?? ""),
@@ -60,16 +63,18 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
     <div className="mt-8">
       {!isConfigured ? (
         <p
+          id="login-config-warning"
           role="status"
           className="mb-6 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
         >
           Authentication is not set up yet. Add the Supabase settings to
-          .env.local and restart the server.
+          .env.local and restart the server. Log in is disabled until setup is
+          complete.
         </p>
       ) : null}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {state.status === "error" && state.message ? (
+        {isConfigured && state.status === "error" && state.message ? (
           <p role="alert" className={bannerClassName}>
             {state.message}
           </p>
@@ -86,6 +91,7 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
             inputMode="email"
             autoComplete="email"
             required
+            disabled={!isConfigured}
             aria-invalid={errors.email ? true : undefined}
             aria-describedby={errors.email ? "login-email-error" : undefined}
             className={`${inputClassName} mt-1`}
@@ -108,6 +114,7 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               required
+              disabled={!isConfigured}
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={
                 errors.password ? "login-password-error" : undefined
@@ -133,8 +140,9 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
 
         <button
           type="submit"
-          disabled={isPending}
+          disabled={!isConfigured || isPending}
           aria-busy={isPending ? true : undefined}
+          aria-describedby={!isConfigured ? "login-config-warning" : undefined}
           className={primaryButtonClassName}
         >
           {isPending ? "Logging in..." : "Log in"}
