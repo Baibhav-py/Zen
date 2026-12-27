@@ -11,6 +11,25 @@ export type RefreshResponse = {
   setHeader(key: string, value: string): void;
 };
 
+// The callback route must exchange the PKCE code with the verifier cookie.
+// Calling getUser() there without a session makes auth-js remove verifier
+// cookies, so the proxy must not refresh this path.
+export function shouldSkipSessionRefresh(pathname: string): boolean {
+  return pathname === "/auth/callback";
+}
+
+// Only an auth session cookie can be refreshed. PKCE verifier cookies must stay
+// untouched when there is no session yet.
+export function hasAuthSessionCookie(
+  cookies: { name: string; value: string }[],
+): boolean {
+  return cookies.some(
+    ({ name, value }) =>
+      value.length > 0 &&
+      (name.endsWith("-auth-token") || /-auth-token\.\d+$/.test(name)),
+  );
+}
+
 export type SessionClientCookies = {
   getAll(): { name: string; value: string }[];
   setAll: SetAllCookies;
@@ -36,6 +55,10 @@ export async function refreshSupabaseSession(
 ): Promise<RefreshResponse> {
   let response = context.createResponse();
   if (!context.config) {
+    return response;
+  }
+
+  if (!hasAuthSessionCookie(context.requestCookies.getAll())) {
     return response;
   }
 

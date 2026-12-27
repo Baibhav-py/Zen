@@ -1,7 +1,11 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
+import { shouldSkipSessionRefresh } from "@/lib/supabase/session-refresh";
 
 export async function proxy(request: NextRequest) {
+  if (shouldSkipSessionRefresh(request.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
   return await updateSession(request);
 }
 

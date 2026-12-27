@@ -82,7 +82,9 @@ raw error. The app still starts.
   `supabase.auth.getUser()` and redirects to `/login` when the user is missing.
   Signed-in users who open `/login` or `/register` are redirected to `/home`.
 - **Session refresh:** `src/proxy.ts` (Next.js 16 Proxy convention) refreshes
-  the Supabase session cookies on each request.
+  the Supabase session cookies on each request. It skips `/auth/callback` and
+  only runs when a Supabase session cookie is present, so pending PKCE verifier
+  cookies are not cleared before the callback exchanges the code.
 
 ### Local Supabase setup
 
@@ -113,6 +115,8 @@ Signup uses Supabase PKCE email confirmation with a dedicated callback route.
   and redirects to `/auth/callback?code=...`.
 - `src/app/auth/callback/route.ts` exchanges the code for a session with
   `supabase.auth.exchangeCodeForSession()`. On success it redirects to `/home`.
+  The proxy skips this route so the pending PKCE verifier cookie survives until
+  the exchange finishes.
 - If the link is invalid, expired, already used, or has no code, the route
   redirects to `/login` with a fixed notice key. The login page shows a safe
   message for that key and never reflects raw provider errors or user-supplied
@@ -195,9 +199,11 @@ npm run build
 `npm test` uses the Node.js built-in test runner on `tests/identity/*.test.mts`.
 It covers form validation, safe error messages, route guard redirects, logout
 session scope, Supabase configuration validation, signup and login action logic,
-session retrieval, proxy session refresh, the PKCE confirmation callback with
-invalid and expired links, disabled login/signup states, and the demo-login
-activation gate. Supabase clients are mocked; no real credentials are used.
+session retrieval, proxy session refresh and PKCE verifier preservation, the
+PKCE confirmation callback with invalid, expired, missing, and already-used
+codes, session cookie persistence after a successful exchange, disabled
+login/signup states, and the demo-login activation gate. Supabase HTTP calls are
+mocked; no real credentials are used.
 Live Supabase signup, email confirmation, login, logout, and dashboard access
 need a real Supabase project and are not covered by these unit tests.
 
