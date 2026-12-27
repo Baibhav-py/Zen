@@ -1,35 +1,30 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "./config";
+import { refreshSupabaseSession } from "./session-refresh";
 
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  let response = NextResponse.next({ request });
 
-  const config = getSupabaseConfig();
-  if (!config) {
-    return supabaseResponse;
-  }
-
-  const supabase = createServerClient(config.url, config.publishableKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
+  await refreshSupabaseSession(
+    {
+      config: getSupabaseConfig(),
+      requestCookies: {
+        getAll: () => request.cookies.getAll(),
+        set: (name, value) => request.cookies.set(name, value),
       },
-      setAll(cookiesToSet, headers) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
-        );
-        Object.entries(headers).forEach(([key, value]) =>
-          supabaseResponse.headers.set(key, value),
-        );
+      createResponse() {
+        response = NextResponse.next({ request });
+        return {
+          setCookie: (name, value, options) =>
+            response.cookies.set(name, value, options),
+          setHeader: (key, value) => response.headers.set(key, value),
+        };
       },
     },
-  });
+    (config, cookies) =>
+      createServerClient(config.url, config.publishableKey, { cookies }),
+  );
 
-  // Refresh the auth token. Route layouts verify the user with getUser().
-  await supabase.auth.getUser();
-
-  return supabaseResponse;
+  return response;
 }

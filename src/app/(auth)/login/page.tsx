@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-form";
-import { getDemoCredentials } from "@/features/identity/demo";
+import { isDemoLoginAvailable } from "@/features/identity/demo";
+import { getConfirmationMessage } from "@/features/identity/confirmation";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
-export default function LoginPage() {
+type LoginPageProps = Readonly<{
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}>;
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const params = await searchParams;
   const isConfigured = getSupabaseConfig() !== null;
-  const demoConfigured = getDemoCredentials() !== null;
+  const demoConfigured = isDemoLoginAvailable();
+  const noticeMessage = getConfirmationMessage(params.confirmation);
 
   return (
     <section aria-labelledby="login-heading">
@@ -18,7 +25,11 @@ export default function LoginPage() {
       </h1>
       <p className="mt-2 text-sm text-neutral-600">Continue your study cycle.</p>
 
-      <LoginForm isConfigured={isConfigured} demoConfigured={demoConfigured} />
+      <LoginForm
+        isConfigured={isConfigured}
+        demoConfigured={demoConfigured}
+        noticeMessage={noticeMessage}
+      />
 
       <p className="mt-6 text-sm text-neutral-600">
         New to ZenStudy?{" "}

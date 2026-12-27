@@ -1,5 +1,6 @@
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { fetchSessionUser } from "./session-core";
 
 // Verify the user with Supabase Auth. Returns null when signed out or not configured.
 export async function getSessionUser() {
@@ -7,9 +8,5 @@ export async function getSessionUser() {
     return null;
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error) {
-    return null;
-  }
-  return data.user;
+  return fetchSessionUser(supabase);
 }

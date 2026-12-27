@@ -2,7 +2,13 @@
 
 import { useActionState, useState, type FormEvent } from "react";
 import { demoSignInAction, signInAction } from "@/features/identity/actions";
-import type { AuthFormState } from "@/features/identity/form-state";
+import {
+  canSubmitDemoLogin,
+  canSubmitLogin,
+  shouldShowConfirmationNotice,
+  shouldShowServerError,
+  type AuthFormState,
+} from "@/features/identity/form-state";
 import {
   validateLoginInput,
   type AuthFieldErrors,
@@ -13,6 +19,7 @@ const initialState: AuthFormState = { status: "idle" };
 type LoginFormProps = Readonly<{
   isConfigured: boolean;
   demoConfigured: boolean;
+  noticeMessage?: string | null;
 }>;
 
 const labelClassName = "block text-sm font-medium text-neutral-800";
@@ -26,7 +33,11 @@ const secondaryButtonClassName =
 const bannerClassName =
   "rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800";
 
-export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
+export function LoginForm({
+  isConfigured,
+  demoConfigured,
+  noticeMessage,
+}: LoginFormProps) {
   const [state, formAction, isPending] = useActionState(
     signInAction,
     initialState,
@@ -43,7 +54,7 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isConfigured) {
+    if (!canSubmitLogin({ isConfigured, isPending })) {
       return;
     }
     const formData = new FormData(event.currentTarget);
@@ -73,8 +84,18 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
         </p>
       ) : null}
 
+      {shouldShowConfirmationNotice({ isConfigured, message: noticeMessage }) ? (
+        <p role="alert" className={`${bannerClassName} mb-6`}>
+          {noticeMessage}
+        </p>
+      ) : null}
+
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {isConfigured && state.status === "error" && state.message ? (
+        {shouldShowServerError({
+          isConfigured,
+          status: state.status,
+          hasMessage: Boolean(state.message),
+        }) ? (
           <p role="alert" className={bannerClassName}>
             {state.message}
           </p>
@@ -140,7 +161,7 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
 
         <button
           type="submit"
-          disabled={!isConfigured || isPending}
+          disabled={!canSubmitLogin({ isConfigured, isPending })}
           aria-busy={isPending ? true : undefined}
           aria-describedby={!isConfigured ? "login-config-warning" : undefined}
           className={primaryButtonClassName}
@@ -153,7 +174,9 @@ export function LoginForm({ isConfigured, demoConfigured }: LoginFormProps) {
         <form action={demoFormAction}>
           <button
             type="submit"
-            disabled={!demoConfigured || isDemoPending}
+            disabled={
+              !canSubmitDemoLogin({ isConfigured, demoConfigured, isDemoPending })
+            }
             aria-describedby="demo-login-note"
             className={secondaryButtonClassName}
           >

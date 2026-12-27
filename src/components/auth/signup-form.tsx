@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
 import { signUpAction } from "@/features/identity/actions";
-import type { AuthFormState } from "@/features/identity/form-state";
+import {
+  canSubmitSignUp,
+  shouldShowServerError,
+  type AuthFormState,
+} from "@/features/identity/form-state";
 import {
   validateSignUpInput,
   type AuthFieldErrors,
@@ -36,6 +40,9 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canSubmitSignUp({ isConfigured, isPending })) {
+      return;
+    }
     const formData = new FormData(event.currentTarget);
     const validation = validateSignUpInput({
       email: String(formData.get("email") ?? ""),
@@ -54,11 +61,13 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
     <div className="mt-8">
       {!isConfigured ? (
         <p
+          id="signup-config-warning"
           role="status"
           className="mb-6 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
         >
           Authentication is not set up yet. Add the Supabase settings to
-          .env.local and restart the server.
+          .env.local and restart the server. Sign up is disabled until setup is
+          complete.
         </p>
       ) : null}
 
@@ -80,7 +89,11 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
       ) : null}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {state.status === "error" && state.message ? (
+        {shouldShowServerError({
+          isConfigured,
+          status: state.status,
+          hasMessage: Boolean(state.message),
+        }) ? (
           <p role="alert" className={bannerClassName}>
             {state.message}
           </p>
@@ -97,6 +110,7 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
             inputMode="email"
             autoComplete="email"
             required
+            disabled={!isConfigured}
             aria-invalid={errors.email ? true : undefined}
             aria-describedby={errors.email ? "signup-email-error" : undefined}
             className={inputClassName}
@@ -118,6 +132,7 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
             type="password"
             autoComplete="new-password"
             required
+            disabled={!isConfigured}
             aria-invalid={errors.password ? true : undefined}
             aria-describedby={
               errors.password
@@ -146,6 +161,7 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
             type="password"
             autoComplete="new-password"
             required
+            disabled={!isConfigured}
             aria-invalid={errors.confirmPassword ? true : undefined}
             aria-describedby={
               errors.confirmPassword
@@ -163,8 +179,9 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
 
         <button
           type="submit"
-          disabled={isPending}
+          disabled={!canSubmitSignUp({ isConfigured, isPending })}
           aria-busy={isPending ? true : undefined}
+          aria-describedby={!isConfigured ? "signup-config-warning" : undefined}
           className={primaryButtonClassName}
         >
           {isPending ? "Creating account..." : "Create account"}

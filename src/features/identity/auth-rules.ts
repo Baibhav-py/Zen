@@ -68,6 +68,18 @@ export function isDemoLoginConfigured(
   return Boolean(email?.trim() && password);
 }
 
+// Demo login stays off unless all three gates pass: explicit code activation,
+// Supabase configuration, and the demo credentials themselves.
+export function isDemoLoginEnabled(input: {
+  activated: boolean;
+  isConfigured: boolean;
+  credentialsConfigured: boolean;
+}): boolean {
+  return (
+    input.activated && input.isConfigured && input.credentialsConfigured
+  );
+}
+
 type SignOutCapable = {
   auth: {
     signOut(options?: {

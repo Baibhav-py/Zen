@@ -1,25 +1,32 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSupabaseConfig, SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
-import { getDemoCredentials } from "./demo";
+import { performSignIn, performSignUp, type AuthActionResult } from "./action-core";
+import { getDemoCredentials, isDemoLoginAvailable } from "./demo";
 import {
   DASHBOARD_HOME_PATH,
   DEMO_LOGIN_PENDING_MESSAGE,
   DEMO_LOGIN_UNAVAILABLE_MESSAGE,
-  getSignUpOutcome,
   LOGIN_PATH,
-  mapSignInError,
-  mapSignUpError,
   signOutCurrentSession,
 } from "./auth-rules";
+import { buildEmailRedirectTo } from "./confirmation";
 import type { AuthFormState } from "./form-state";
 import { validateLoginInput, validateSignUpInput } from "./validation";
 
 function readField(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
+}
+
+function applyAuthResult(result: AuthActionResult): AuthFormState {
+  if (result.kind === "redirect") {
+    redirect(result.to);
+  }
+  return result.state;
 }
 
 export async function signInAction(
@@ -39,17 +46,11 @@ export async function signInAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const result = await performSignIn(supabase, {
     email: validation.email,
     password: validation.password,
   });
-
-  const message = mapSignInError(error);
-  if (message) {
-    return { status: "error", message };
-  }
-
-  redirect(DASHBOARD_HOME_PATH);
+  return applyAuthResult(result);
 }
 
 export async function signUpAction(
@@ -69,43 +70,30 @@ export async function signUpAction(
     return { status: "error", message: SUPABASE_NOT_CONFIGURED_MESSAGE };
   }
 
+  const requestHeaders = await headers();
+  const emailRedirectTo = buildEmailRedirectTo(requestHeaders);
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
+  const result = await performSignUp(supabase, {
     email: validation.email,
     password: validation.password,
+    emailRedirectTo,
   });
-
-  const outcome = getSignUpOutcome({
-    hasError: Boolean(error),
-    hasSession: Boolean(data.session),
-  });
-
-  if (outcome === "error") {
-    return {
-      status: "error",
-      message: mapSignUpError(error) ?? "Could not create the account right now. Try again.",
-    };
-  }
-
-  if (outcome === "signed-in") {
-    redirect(DASHBOARD_HOME_PATH);
-  }
-
-  return {
-    status: "success",
-    message:
-      "Account created. Check your email to confirm your account, then log in.",
-  };
+  return applyAuthResult(result);
 }
 
 export async function demoSignInAction(): Promise<AuthFormState> {
+  if (!isDemoLoginAvailable()) {
+    return {
+      status: "error",
+      message: getSupabaseConfig()
+        ? DEMO_LOGIN_PENDING_MESSAGE
+        : SUPABASE_NOT_CONFIGURED_MESSAGE,
+    };
+  }
+
   const credentials = getDemoCredentials();
   if (!credentials) {
     return { status: "error", message: DEMO_LOGIN_PENDING_MESSAGE };
-  }
-
-  if (!getSupabaseConfig()) {
-    return { status: "error", message: SUPABASE_NOT_CONFIGURED_MESSAGE };
   }
 
   const supabase = await createClient();

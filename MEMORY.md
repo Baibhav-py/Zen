@@ -192,10 +192,10 @@ See `AGENTS.md` for mandatory implementation rules.
 **Verified against the local repository on 2026-12-27:**
 
 - Next.js foundation (Issue #1): **Implemented** — Next.js 16.5.3 App Router, TypeScript strict mode, Tailwind CSS, lint, typecheck, and build scripts.
-- Supabase email/password authentication (Issue #2): **Implemented in code** — signup, login, logout, server-side dashboard protection using `supabase.auth.getUser()`, and Next.js 16 Proxy session refresh.
-- Authentication unit tests: **Tested** — `npm test` (Node.js built-in test runner) covers validation, safe error mapping, route redirect rules, logout scope, and the demo-login pending state.
-- Live Supabase signup/login/logout and protected dashboard access: **Not verified** — needs real Supabase credentials in `.env.local`.
-- Demo login: **In progress (pending)** — server-side action and disabled UI state exist; the dedicated demo account, demo environment values, and demo RLS policies do not exist yet.
+- Supabase email/password authentication (Issue #2): **Implemented in code** — signup, login, logout, server-side dashboard protection using `supabase.auth.getUser()`, Next.js 16 Proxy session refresh, PKCE email confirmation callback at `/auth/callback` with explicit `emailRedirectTo`, safe handling for invalid/expired/used confirmation links, and disabled login/signup states when Supabase is not configured.
+- Authentication unit tests: **Tested** — `npm test` (Node.js built-in test runner, 57 tests) covers validation, safe error mapping, route redirect rules, logout scope, configuration validation, signup/login action logic, session retrieval, proxy session refresh, confirmation callback and invalid/expired links, disabled form states, and the demo-login activation gate. Supabase clients are mocked.
+- Live Supabase signup, email confirmation, login/logout, and protected dashboard access: **Not verified** — needs real Supabase credentials in `.env.local` and Supabase URL/redirect configuration.
+- Demo login: **In progress (disabled)** — server-side action, disabled UI state, and a code activation gate (`DEMO_LOGIN_ACTIVATED = false`) exist. Demo environment values alone do not enable it; the dedicated demo account and demo RLS policies do not exist yet.
 - Dashboards, tasks, focus/break timers, database schema and migrations, product APIs, AI features: **Not started**.
 - Deployment: **Not started**.
 
@@ -205,8 +205,9 @@ Update this section after inspecting the repository. Use explicit labels such as
 
 Resolve these before the relevant implementation or public release:
 
-- Create a dedicated Supabase demo user and reviewed, tested RLS policies before enabling Demo Login or claiming demo data isolation.
-- Configure Supabase email-confirmation behaviour and the Auth Site URL for each environment.
+- Create a dedicated Supabase demo user and reviewed, tested RLS policies before enabling Demo Login or claiming demo data isolation. Enabling also requires changing the code activation gate in an approved change.
+- Configure Supabase email confirmation settings, Auth Site URL, and Redirect URLs (including `/auth/callback`) for each environment.
+- Verify live email confirmation end to end, including expired and already-used links, once Supabase project settings are configured.
 - Review authentication rate limits and abuse controls before public release.
 
 - Confirm the final framework, hosting, database, and package versions.

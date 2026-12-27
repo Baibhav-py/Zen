@@ -10,9 +10,11 @@ features are not implemented.
 
 - Next.js App Router, TypeScript, and Tailwind CSS are configured.
 - Supabase Auth with email and password is implemented: signup, login, logout,
-  and server-side protection for dashboard routes.
+  PKCE email confirmation callback, and server-side protection for dashboard
+  routes.
 - A minimal placeholder home page and placeholder dashboard pages exist.
-- Demo login code is prepared, but the demo account has not been created yet.
+- Demo login code is prepared, but Demo Login stays disabled by a code gate
+  until the demo account and its data isolation policies exist.
 - Dashboards, tasks, timers, database schema, product APIs, and AI features are
   not implemented.
 - The ORM, AI provider, storage provider, hosting provider, and full testing
@@ -57,14 +59,16 @@ Copy-Item .env.example .env.local
 
 Use the project URL and publishable key from the Supabase project settings.
 Never use a service-role or secret key for ordinary login or demo login.
-Leave the demo variables empty until the demo account exists.
+Leave the demo variables empty until the demo account exists. Demo environment
+values alone do not enable Demo Login; see the Demo login section.
 
 Private environment files (`.env`, `.env.local`, `.env.*`) are ignored by Git.
 Only `.env.example` is tracked. Never put real keys, passwords, tokens, or
 database credentials in `.env.example`.
 
-When the Supabase values are missing or invalid, login and signup show a setup
-message instead of failing with a raw error. The app still starts.
+When the Supabase values are missing or invalid, login and signup show one
+setup message and disable their inputs and buttons instead of failing with a
+raw error. The app still starts.
 
 ## Authentication
 
@@ -85,36 +89,72 @@ message instead of failing with a raw error. The app still starts.
 1. Create or open the Supabase project.
 2. In Supabase project settings, copy the project URL and publishable key into
    `.env.local`.
-3. Set the Auth Site URL to the local app URL (for example
-   `http://localhost:3000`) so email links return to the app.
-4. Restart `npm run dev` after changing `.env.local`.
+3. In **Authentication → URL Configuration**, set the **Site URL** to the app
+   origin (for example `http://localhost:3000`). Add the callback URL to
+   **Redirect URLs**, for example:
+   - `http://localhost:3000/auth/callback`
+   - If you run the dev server on another port (for example `3100`), add
+     `http://localhost:3100/auth/callback` too.
+   - Add the same `/auth/callback` URL for each deployed origin.
+4. In **Authentication → Providers → Email**, keep **Confirm email** enabled
+   for the standard email-confirmation flow. Keep the default confirmation
+   email link (`{{ .ConfirmationURL }}`), which works with the PKCE flow.
+5. Restart `npm run dev` after changing `.env.local`.
 
 ### Email confirmation
 
-Signup behaviour follows the Supabase project setting for email confirmation.
+Signup uses Supabase PKCE email confirmation with a dedicated callback route.
 
-- If confirmation is required, signup shows a message to check the email inbox
-  and does not sign the user in. After confirming, the user logs in normally.
-- If confirmation is disabled, signup signs the user in and redirects to
-  `/home`.
+- During signup, the server action sets an explicit `emailRedirectTo` to
+  `<app origin>/auth/callback` from the request headers. Supabase redirect
+  allowlists still restrict which origins can receive links. Do not add wildcard
+  or untrusted redirect URLs.
+- When the user opens the confirmation email link, Supabase verifies the token
+  and redirects to `/auth/callback?code=...`.
+- `src/app/auth/callback/route.ts` exchanges the code for a session with
+  `supabase.auth.exchangeCodeForSession()`. On success it redirects to `/home`.
+- If the link is invalid, expired, already used, or has no code, the route
+  redirects to `/login` with a fixed notice key. The login page shows a safe
+  message for that key and never reflects raw provider errors or user-supplied
+  URLs.
+- All callback destinations are fixed (`/home` or `/login`) and never come from
+  the query string.
+- If confirmation is disabled in the Supabase project, signup signs the user in
+  and redirects to `/home`. Do not disable email confirmation to bypass the
+  callback.
+
+Email confirmation has not been tested against a live Supabase project yet. The
+callback, code exchange, and invalid/expired link behaviour are covered by unit
+tests with mocked Supabase clients.
 
 ### Test signup, login, and logout locally
 
-1. Fill in `.env.local` and run `npm run dev`.
+1. Fill in `.env.local`, add the callback URL in Supabase, and run
+   `npm run dev`.
 2. Open `/register`, create an account, and confirm the email if required.
+   The confirmation link should return through `/auth/callback` and land on
+   `/home` with an active session.
 3. Open `/login`, log in, and confirm the redirect to `/home`.
 4. Open `/home` in a private window or after logout and confirm the redirect
    to `/login`.
 5. Click **Log out** in the dashboard header and confirm the redirect to
    `/login`.
+6. Open a used or expired confirmation link and confirm a safe message appears
+   on `/login`.
 
-### Demo login status: pending
+### Demo login status: disabled
 
-Demo login is prepared but not active. The dedicated demo Supabase user has
-not been created yet, so the demo button is disabled and shows a
-configuration-pending message. Do not use a personal account for the demo.
+Demo login is prepared but disabled. The dedicated demo Supabase user has not
+been created yet, so the demo button is disabled and shows a pending message.
+Do not use a personal account for the demo.
 
-To activate it later:
+Demo Login requires three separate conditions: Supabase configuration, both
+demo environment values, and an explicit code activation gate. The gate is
+`DEMO_LOGIN_ACTIVATED = false` in `src/features/identity/demo.ts`. Environment
+variables alone never enable Demo Login. Never use an admin or service-role
+credential for Demo Login.
+
+To activate it later, all of these must happen first:
 
 1. Create a dedicated demo user in Supabase Auth.
 2. Add `SUPABASE_DEMO_EMAIL` and `SUPABASE_DEMO_PASSWORD` to `.env.local` and
@@ -122,6 +162,7 @@ To activate it later:
 3. Confirm the demo user has no admin privileges.
 4. Define and test RLS policies that isolate demo data before claiming demo
    data isolation is complete. No demo schema or RLS policy exists yet.
+5. Only after review, change the code activation gate in an approved change.
 
 ## Start the development server
 
@@ -153,9 +194,12 @@ npm run build
 
 `npm test` uses the Node.js built-in test runner on `tests/identity/*.test.mts`.
 It covers form validation, safe error messages, route guard redirects, logout
-session scope, and the demo-login pending state. Live Supabase signup, login,
-logout, and dashboard access need real Supabase credentials and are not covered
-by these unit tests.
+session scope, Supabase configuration validation, signup and login action logic,
+session retrieval, proxy session refresh, the PKCE confirmation callback with
+invalid and expired links, disabled login/signup states, and the demo-login
+activation gate. Supabase clients are mocked; no real credentials are used.
+Live Supabase signup, email confirmation, login, logout, and dashboard access
+need a real Supabase project and are not covered by these unit tests.
 
 ## Verify locally
 

@@ -224,17 +224,19 @@ ZenStudy needs an authentication foundation for email/password login, signup, lo
 ### Selected decision
 Use Supabase Auth with email and password through `@supabase/supabase-js` and `@supabase/ssr`. Keep session refresh in the Next.js 16 Proxy and verify users on the server with `supabase.auth.getUser()` for protected dashboard routes. Prepare Demo Login with server-only environment variables and a dedicated demo user; do not activate it until the demo account and RLS policies exist.
 
+Implementation update (2026-12-27): use the SSR PKCE flow for email confirmation. Signup sets an explicit `emailRedirectTo` to the app's `/auth/callback` route. That route exchanges the returned `code` with `supabase.auth.exchangeCodeForSession()` and redirects only to fixed app paths (`/home` on success with a session, `/login` with a fixed notice key for invalid, expired, or already-used links). Never trust redirect URLs from the query string. Supabase redirect allowlists still restrict allowed callback origins. Demo Login stays hard-disabled by a code activation gate even if demo environment variables are present; enabling it needs a separate approved change after the demo user and RLS policies are reviewed.
+
 ### Reasoning
 This follows the repository's proposed Supabase direction and the approved authentication choices for Issue #2. Server-side session verification avoids trusting client state for route protection. Keeping demo credentials server-only prevents exposing them in browser bundles.
 
 ### Consequences
-- Positive consequences: working email/password signup, login, and logout; server-checked dashboard access; no new database schema or ORM needed for auth.
-- Trade-offs: the app now depends on a Supabase project and its email-confirmation settings; the demo login stays disabled until setup is complete.
-- Required follow-up: create the dedicated demo Supabase user, configure its environment variables, define and test demo data RLS policies, and review rate limiting and email-confirmation settings before public release.
+- Positive consequences: working email/password signup, login, and logout; PKCE email confirmation through a dedicated callback route; safe messages for invalid or expired links; server-checked dashboard access; no new database schema or ORM needed for auth.
+- Trade-offs: the app now depends on a Supabase project and its email-confirmation and redirect URL settings; the demo login stays disabled until setup and code activation are both complete.
+- Required follow-up: configure Supabase Site URL and Redirect URLs including `/auth/callback`, create the dedicated demo Supabase user, configure its environment variables, define and test demo data RLS policies, review rate limiting before public release, and test live email confirmation end to end.
 
 ### Related records
 - Requirements: Issue #2; PRD authentication requirements.
-- Files/modules: `src/lib/supabase/`, `src/features/identity/`, `src/proxy.ts`, `src/app/(auth)/`, `src/app/(dashboard)/layout.tsx`.
+- Files/modules: `src/lib/supabase/`, `src/features/identity/`, `src/proxy.ts`, `src/app/(auth)/`, `src/app/auth/callback/route.ts`, `src/app/(dashboard)/layout.tsx`.
 - Supersedes / superseded by: records acceptance of the authentication part of DEC-005; the rest of DEC-005 remains proposed.
 
 ## 4. Decision maintenance rules
