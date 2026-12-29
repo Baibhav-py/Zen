@@ -46,8 +46,8 @@ export type SignUpClient = {
   };
 };
 
-export const SIGNUP_CONFIRM_EMAIL_MESSAGE =
-  "Account created. Check your email to confirm your account, then log in.";
+export const SIGNUP_NO_SESSION_MESSAGE =
+  "Your account may have been created, but automatic sign-in is unavailable. Check that email confirmation is disabled in the Supabase settings, then log in.";
 
 export async function performSignUp(
   supabase: SignUpClient,
@@ -84,7 +84,7 @@ export async function performSignUp(
   }
 
   return {
-    kind: "success",
-    state: { status: "success", message: SIGNUP_CONFIRM_EMAIL_MESSAGE },
+    kind: "error",
+    state: { status: "error", message: SIGNUP_NO_SESSION_MESSAGE },
   };
 }

@@ -56,7 +56,18 @@ test("mapSignUpError hides provider details", () => {
   );
 });
 
-test("getSignUpOutcome handles error, signed-in, and confirmation cases", () => {
+test("mapSignUpError reports duplicate emails safely", () => {
+  assert.equal(
+    mapSignUpError({ code: "user_already_exists", status: 422 }),
+    "An account with this email already exists. Log in instead.",
+  );
+  assert.equal(
+    mapSignUpError({ code: "email_exists", status: 422 }),
+    "An account with this email already exists. Log in instead.",
+  );
+});
+
+test("getSignUpOutcome handles error, signed-in, and no-session cases", () => {
   assert.equal(getSignUpOutcome({ hasError: true, hasSession: false }), "error");
   assert.equal(getSignUpOutcome({ hasError: true, hasSession: true }), "error");
   assert.equal(
@@ -65,7 +76,7 @@ test("getSignUpOutcome handles error, signed-in, and confirmation cases", () => 
   );
   assert.equal(
     getSignUpOutcome({ hasError: false, hasSession: false }),
-    "confirm-email",
+    "no-session",
   );
 });
 

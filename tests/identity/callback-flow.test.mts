@@ -98,6 +98,7 @@ type MockFetchOptions = {
   verifierMatches?: boolean;
   tokenError?: boolean;
   tokenCalls?: number;
+  signupSession?: boolean;
 };
 
 function installMockFetch(options: MockFetchOptions = {}) {
@@ -113,6 +114,19 @@ function installMockFetch(options: MockFetchOptions = {}) {
     if (url.pathname === "/auth/v1/signup") {
       state.challenge = body.code_challenge;
       state.redirectTo = url.searchParams.get("redirect_to") ?? undefined;
+      if (state.signupSession) {
+        return new Response(
+          JSON.stringify({
+            access_token: futureJwt(),
+            token_type: "bearer",
+            expires_in: 3600,
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            refresh_token: "mock-refresh-token",
+            user: mockUser,
+          }),
+          { status: 200, headers },
+        );
+      }
       return new Response(JSON.stringify(mockUser), { status: 200, headers });
     }
 
@@ -234,6 +248,35 @@ test("PKCE signup stores the verifier, proxy leaves it intact, and callback pers
     jar.has("sb-example-auth-token"),
     "session cookie should be written after exchange",
   );
+});
+
+test("signup persists a session cookie immediately when Supabase returns a session", async () => {
+  const jar = new CookieJar();
+  const { fetchImpl, state } = installMockFetch({ signupSession: true });
+  const signupClient = createServerClient(config.url, config.publishableKey, {
+    cookies: jar.cookieMethods,
+    global: { fetch: fetchImpl },
+  });
+  const result = await signupClient.auth.signUp({
+    email: "student@example.com",
+    password: "test-password",
+    options: { emailRedirectTo: "http://localhost:3100/auth/callback" },
+  });
+  assert.equal(result.error, null);
+  assert.ok(result.data.session, "signup should return a session when confirmation is off");
+  assert.equal(
+    state.redirectTo,
+    "http://localhost:3100/auth/callback",
+  );
+  assert.equal(hasAuthSessionCookie(jar.getAll()), true);
+  assert.ok(
+    jar.has("sb-example-auth-token"),
+    "session cookie should be written right after signup",
+  );
+
+  const verified = await signupClient.auth.getUser();
+  assert.equal(verified.error, null);
+  assert.equal(verified.data.user?.id, "user-1");
 });
 
 test("callback handles missing authorization code without a token request", async () => {

@@ -9,9 +9,9 @@ features are not implemented.
 ## Current status
 
 - Next.js App Router, TypeScript, and Tailwind CSS are configured.
-- Supabase Auth with email and password is implemented: signup, login, logout,
-  PKCE email confirmation callback, and server-side protection for dashboard
-  routes.
+- Supabase Auth with email and password is implemented: signup with immediate
+  sign-in when email confirmation is disabled, login, logout, a kept PKCE
+  email confirmation callback, and server-side protection for dashboard routes.
 - A minimal placeholder home page and placeholder dashboard pages exist.
 - Demo login code is prepared, but Demo Login stays disabled by a code gate
   until the demo account and its data isolation policies exist.
@@ -98,46 +98,49 @@ raw error. The app still starts.
    - If you run the dev server on another port (for example `3100`), add
      `http://localhost:3100/auth/callback` too.
    - Add the same `/auth/callback` URL for each deployed origin.
-4. In **Authentication → Providers → Email**, keep **Confirm email** enabled
-   for the standard email-confirmation flow. Keep the default confirmation
-   email link (`{{ .ConfirmationURL }}`), which works with the PKCE flow.
+4. For the MVP, **Confirm email** is disabled in **Authentication → Providers →
+   Email** in the Supabase dashboard. Signup then returns a session and signs
+   the user in right away. Keep the callback URL and route for compatibility
+   and future email confirmation use.
 5. Restart `npm run dev` after changing `.env.local`.
 
-### Email confirmation
+### Signup and email confirmation
 
-Signup uses Supabase PKCE email confirmation with a dedicated callback route.
+For the MVP, Supabase Email Confirmation is disabled in the Supabase dashboard.
+Signup uses the existing Supabase SSR architecture.
 
 - During signup, the server action sets an explicit `emailRedirectTo` to
-  `<app origin>/auth/callback` from the request headers. Supabase redirect
-  allowlists still restrict which origins can receive links. Do not add wildcard
-  or untrusted redirect URLs.
-- When the user opens the confirmation email link, Supabase verifies the token
-  and redirects to `/auth/callback?code=...`.
-- `src/app/auth/callback/route.ts` exchanges the code for a session with
-  `supabase.auth.exchangeCodeForSession()`. On success it redirects to `/home`.
-  The proxy skips this route so the pending PKCE verifier cookie survives until
-  the exchange finishes.
+  `<app origin>/auth/callback` from the request headers. The callback URL stays
+  allowlisted for compatibility and future use. Do not add wildcard or untrusted
+  redirect URLs.
+- `supabase.auth.signUp()` returns a session when email confirmation is disabled.
+  The existing server-side cookie adapter stores the session cookies, and the
+  action redirects to `/home`. The session persists across page refreshes.
+- If signup succeeds but returns no session, the form shows an error that
+  automatic sign-in is unavailable and that the Supabase email-confirmation
+  settings should be checked. It does not report a login.
+- The `/auth/callback` route remains available. When an email link is used,
+  Supabase verifies the token and redirects to `/auth/callback?code=...`.
+  `src/app/auth/callback/route.ts` exchanges the code for a session with
+  `supabase.auth.exchangeCodeForSession()` and redirects to `/home`. The proxy
+  skips this route so the pending PKCE verifier cookie survives until the
+  exchange finishes.
 - If the link is invalid, expired, already used, or has no code, the route
   redirects to `/login` with a fixed notice key. The login page shows a safe
   message for that key and never reflects raw provider errors or user-supplied
-  URLs.
-- All callback destinations are fixed (`/home` or `/login`) and never come from
-  the query string.
-- If confirmation is disabled in the Supabase project, signup signs the user in
-  and redirects to `/home`. Do not disable email confirmation to bypass the
-  callback.
+  URLs. All callback destinations are fixed (`/home` or `/login`) and never come
+  from the query string.
 
-Email confirmation has not been tested against a live Supabase project yet. The
-callback, code exchange, and invalid/expired link behaviour are covered by unit
-tests with mocked Supabase clients.
+Live Supabase signup has not been tested yet. The signup session flow, cookie
+persistence, callback, code exchange, and invalid/expired link behaviour are
+covered by unit tests with mocked Supabase clients.
 
 ### Test signup, login, and logout locally
 
-1. Fill in `.env.local`, add the callback URL in Supabase, and run
-   `npm run dev`.
-2. Open `/register`, create an account, and confirm the email if required.
-   The confirmation link should return through `/auth/callback` and land on
-   `/home` with an active session.
+1. Fill in `.env.local` and run `npm run dev`.
+2. Open `/register`, create an account, and confirm the redirect to `/home`
+   without an email confirmation link. Refresh `/home` and confirm the session
+   persists.
 3. Open `/login`, log in, and confirm the redirect to `/home`.
 4. Open `/home` in a private window or after logout and confirm the redirect
    to `/login`.
@@ -199,13 +202,14 @@ npm run build
 `npm test` uses the Node.js built-in test runner on `tests/identity/*.test.mts`.
 It covers form validation, safe error messages, route guard redirects, logout
 session scope, Supabase configuration validation, signup and login action logic,
-session retrieval, proxy session refresh and PKCE verifier preservation, the
-PKCE confirmation callback with invalid, expired, missing, and already-used
-codes, session cookie persistence after a successful exchange, disabled
-login/signup states, and the demo-login activation gate. Supabase HTTP calls are
-mocked; no real credentials are used.
-Live Supabase signup, email confirmation, login, logout, and dashboard access
-need a real Supabase project and are not covered by these unit tests.
+signup with and without a returned session, duplicate-email errors, session
+retrieval, proxy session refresh and PKCE verifier preservation, the PKCE
+confirmation callback with invalid, expired, missing, and already-used codes,
+session cookie persistence after signup and after a successful exchange,
+disabled login/signup states, and the demo-login activation gate. Supabase HTTP
+calls are mocked; no real credentials are used.
+Live Supabase signup, login, logout, and dashboard access need a real Supabase
+project and are not covered by these unit tests.
 
 ## Verify locally
 

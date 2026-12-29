@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
 import { signUpAction } from "@/features/identity/actions";
 import {
@@ -69,23 +68,6 @@ export function SignupForm({ isConfigured }: SignupFormProps) {
           .env.local and restart the server. Sign up is disabled until setup is
           complete.
         </p>
-      ) : null}
-
-      {state.status === "success" && state.message ? (
-        <div
-          role="status"
-          className="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900"
-        >
-          <p>{state.message}</p>
-          <p className="mt-1">
-            <Link
-              href="/login"
-              className="font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-900"
-            >
-              Go to login
-            </Link>
-          </p>
-        </div>
       ) : null}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">

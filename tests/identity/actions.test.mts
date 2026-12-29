@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   performSignIn,
   performSignUp,
-  SIGNUP_CONFIRM_EMAIL_MESSAGE,
+  SIGNUP_NO_SESSION_MESSAGE,
 } from "../../src/features/identity/action-core.ts";
 
 function fakeSignInClient(
@@ -89,7 +89,7 @@ function fakeSignUpClient(
   };
 }
 
-test("performSignUp sends emailRedirectTo and asks the user to confirm email", async () => {
+test("performSignUp sends emailRedirectTo and reports an error when no session is returned", async () => {
   const calls: Array<{
     email: string;
     password: string;
@@ -111,9 +111,12 @@ test("performSignUp sends emailRedirectTo and asks the user to confirm email", a
     },
   ]);
   assert.deepEqual(result, {
-    kind: "success",
-    state: { status: "success", message: SIGNUP_CONFIRM_EMAIL_MESSAGE },
+    kind: "error",
+    state: { status: "error", message: SIGNUP_NO_SESSION_MESSAGE },
   });
+  assert.doesNotMatch(SIGNUP_NO_SESSION_MESSAGE, /check your email/i);
+  assert.match(SIGNUP_NO_SESSION_MESSAGE, /automatic sign-in is unavailable/i);
+  assert.match(SIGNUP_NO_SESSION_MESSAGE, /Supabase settings/i);
 });
 
 test("performSignUp redirects to /home when Supabase returns a session", async () => {
@@ -124,10 +127,37 @@ test("performSignUp redirects to /home when Supabase returns a session", async (
   }> = [];
   const result = await performSignUp(
     fakeSignUpClient({ data: { session: { access_token: "mock" } }, error: null }, calls),
-    { email: "student@example.com", password: "test-password" },
+    {
+      email: "student@example.com",
+      password: "test-password",
+      emailRedirectTo: "http://localhost:3000/auth/callback",
+    },
   );
   assert.deepEqual(result, { kind: "redirect", to: "/home" });
-  assert.equal(calls[0]?.options, undefined);
+  assert.deepEqual(calls, [
+    {
+      email: "student@example.com",
+      password: "test-password",
+      options: { emailRedirectTo: "http://localhost:3000/auth/callback" },
+    },
+  ]);
+});
+
+test("performSignUp keeps duplicate-email errors safe", async () => {
+  const result = await performSignUp(
+    fakeSignUpClient(
+      { data: null, error: { code: "user_already_exists", status: 422 } },
+      [],
+    ),
+    { email: "student@example.com", password: "test-password" },
+  );
+  assert.deepEqual(result, {
+    kind: "error",
+    state: {
+      status: "error",
+      message: "An account with this email already exists. Log in instead.",
+    },
+  });
 });
 
 test("performSignUp maps provider errors without exposing details", async () => {

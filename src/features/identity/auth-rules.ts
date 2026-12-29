@@ -35,13 +35,16 @@ export function mapSignUpError(error: AuthErrorLike | null): string | null {
   if (error.code === "weak_password") {
     return "Choose a stronger password.";
   }
+  if (error.code === "user_already_exists" || error.code === "email_exists") {
+    return "An account with this email already exists. Log in instead.";
+  }
   if (error.status === 429) {
     return "Too many attempts. Wait a moment and try again.";
   }
   return "Could not create the account right now. Try again.";
 }
 
-export type SignUpOutcome = "error" | "signed-in" | "confirm-email";
+export type SignUpOutcome = "error" | "signed-in" | "no-session";
 
 export function getSignUpOutcome(result: {
   hasError: boolean;
@@ -50,7 +53,7 @@ export function getSignUpOutcome(result: {
   if (result.hasError) {
     return "error";
   }
-  return result.hasSession ? "signed-in" : "confirm-email";
+  return result.hasSession ? "signed-in" : "no-session";
 }
 
 export function getProtectedRedirect(isAuthenticated: boolean): string | null {

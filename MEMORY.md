@@ -192,9 +192,9 @@ See `AGENTS.md` for mandatory implementation rules.
 **Verified against the local repository on 2026-12-27:**
 
 - Next.js foundation (Issue #1): **Implemented** — Next.js 16.5.3 App Router, TypeScript strict mode, Tailwind CSS, lint, typecheck, and build scripts.
-- Supabase email/password authentication (Issue #2): **Implemented in code** — signup, login, logout, server-side dashboard protection using `supabase.auth.getUser()`, Next.js 16 Proxy session refresh that skips `/auth/callback` and pending PKCE verifier cookies, PKCE email confirmation callback at `/auth/callback` with explicit `emailRedirectTo`, safe handling for invalid/expired/used confirmation links, and disabled login/signup states when Supabase is not configured.
-- Authentication unit tests: **Tested** — `npm test` (Node.js built-in test runner, 68 tests) covers validation, safe error mapping, route redirect rules, logout scope, configuration validation, signup/login action logic, session retrieval, proxy session refresh and PKCE verifier preservation, confirmation callback with missing/invalid/expired/already-used codes, session cookie persistence after exchange, disabled form states, and the demo-login activation gate. Supabase HTTP calls are mocked.
-- Live Supabase signup, email confirmation, login/logout, and protected dashboard access: **Not verified** — needs real Supabase credentials in `.env.local` and Supabase URL/redirect configuration.
+- Supabase email/password authentication (Issue #2): **Implemented in code** — signup with immediate sign-in when Supabase email confirmation is disabled (session cookies stored by the SSR server client, redirect to `/home`), a clear error when signup returns no session, login, logout, server-side dashboard protection using `supabase.auth.getUser()`, Next.js 16 Proxy session refresh that skips `/auth/callback` and pending PKCE verifier cookies, PKCE email confirmation callback kept at `/auth/callback` with explicit `emailRedirectTo`, safe handling for invalid/expired/used confirmation links, and disabled login/signup states when Supabase is not configured.
+- Authentication unit tests: **Tested** — `npm test` (Node.js built-in test runner) covers validation, safe error mapping, route redirect rules, logout scope, configuration validation, signup/login action logic, signup with and without a session, duplicate-email errors, session retrieval, proxy session refresh and PKCE verifier preservation, confirmation callback with missing/invalid/expired/already-used codes, session cookie persistence after signup and exchange, disabled form states, and the demo-login activation gate. Supabase HTTP calls are mocked.
+- Live Supabase signup with confirmation disabled, login/logout, and protected dashboard access: **Not verified** — needs real Supabase credentials in `.env.local` and Supabase email-confirmation setting disabled in the dashboard.
 - Demo login: **In progress (disabled)** — server-side action, disabled UI state, and a code activation gate (`DEMO_LOGIN_ACTIVATED = false`) exist. Demo environment values alone do not enable it; the dedicated demo account and demo RLS policies do not exist yet.
 - Dashboards, tasks, focus/break timers, database schema and migrations, product APIs, AI features: **Not started**.
 - Deployment: **Not started**.
@@ -206,8 +206,8 @@ Update this section after inspecting the repository. Use explicit labels such as
 Resolve these before the relevant implementation or public release:
 
 - Create a dedicated Supabase demo user and reviewed, tested RLS policies before enabling Demo Login or claiming demo data isolation. Enabling also requires changing the code activation gate in an approved change.
-- Configure Supabase email confirmation settings, Auth Site URL, and Redirect URLs (including `/auth/callback`) for each environment.
-- Verify live email confirmation end to end, including expired and already-used links, once Supabase project settings are configured.
+- Confirm Supabase Email Confirmation stays disabled for the MVP, and configure Auth Site URL and Redirect URLs (including the kept `/auth/callback`) for each environment.
+- Verify live signup (immediate session, refresh persistence, no-session error), login/logout, and protected dashboard access end to end against the real Supabase project.
 - Review authentication rate limits and abuse controls before public release.
 
 - Confirm the final framework, hosting, database, and package versions.

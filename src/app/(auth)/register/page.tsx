@@ -15,7 +15,8 @@ export default function RegisterPage() {
         Create account
       </h1>
       <p className="mt-2 text-sm text-neutral-600">
-        Sign up with your email and a password.
+        Sign up with your email and a password. You will be signed in right
+        away.
       </p>
 
       <SignupForm isConfigured={isConfigured} />
