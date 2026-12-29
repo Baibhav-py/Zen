@@ -206,6 +206,41 @@ The proposed tools provide an integrated path for a TypeScript web application, 
 ### Related records
 - Files: `MEMORY.md`; `WORKFLOWS.md`.
 
+## DEC-006 — Use Supabase Auth with email and password
+
+- **Date:** TBD
+- **Status:** accepted
+- **Owner/approver:** Project owner (approved in the Issue #2 task brief; exact approval date not recorded)
+- **Area:** Architecture | Security
+
+### Context and problem
+ZenStudy needs an authentication foundation for email/password login, signup, logout, and server-side protection of dashboard routes, while keeping credentials and provider details off the browser.
+
+### Options considered
+1. Supabase Auth with the official `@supabase/ssr` integration — aligns with the proposed Supabase stack, supports cookie-based server sessions in Next.js, and needs no custom password storage.
+2. A custom credential system — adds password hashing, reset flows, and session security work without an accepted decision to own that risk.
+3. A different hosted auth provider — possible, but no alternative was evaluated or approved.
+
+### Selected decision
+Use Supabase Auth with email and password through `@supabase/supabase-js` and `@supabase/ssr`. Keep session refresh in the Next.js 16 Proxy and verify users on the server with `supabase.auth.getUser()` for protected dashboard routes. Prepare Demo Login with server-only environment variables and a dedicated demo user; do not activate it until the demo account and RLS policies exist.
+
+Implementation update (2026-12-27): use the SSR PKCE flow for email confirmation. Signup sets an explicit `emailRedirectTo` to the app's `/auth/callback` route. That route exchanges the returned `code` with `supabase.auth.exchangeCodeForSession()` and redirects only to fixed app paths (`/home` on success with a session, `/login` with a fixed notice key for invalid, expired, or already-used links). Never trust redirect URLs from the query string. Supabase redirect allowlists still restrict allowed callback origins. The Next.js proxy skips `/auth/callback` and only calls `getUser()` when a Supabase session cookie exists, because auth-js removes pending PKCE verifier cookies when `getUser()` runs without a session. Demo Login stays hard-disabled by a code activation gate even if demo environment variables are present; enabling it needs a separate approved change after the demo user and RLS policies are reviewed.
+
+Implementation update (2026-12-29): for the MVP, Supabase Email Confirmation is disabled in the Supabase dashboard. Signup handles the session returned by `supabase.auth.signUp()` through the existing SSR server client, so session cookies persist and the action redirects to `/home`. If signup returns no session, the form shows an error that automatic sign-in is unavailable and the Supabase email-confirmation settings should be checked; it never reports a false login. The `/auth/callback` route and `emailRedirectTo` stay in place for compatibility and future use. Demo Login stays disabled.
+
+### Reasoning
+This follows the repository's proposed Supabase direction and the approved authentication choices for Issue #2. Server-side session verification avoids trusting client state for route protection. Keeping demo credentials server-only prevents exposing them in browser bundles.
+
+### Consequences
+- Positive consequences: working email/password signup, login, and logout; PKCE email confirmation through a dedicated callback route; safe messages for invalid or expired links; server-checked dashboard access; no new database schema or ORM needed for auth.
+- Trade-offs: the app now depends on a Supabase project and its email-confirmation and redirect URL settings; the demo login stays disabled until setup and code activation are both complete.
+- Required follow-up: configure Supabase Site URL and Redirect URLs including `/auth/callback`, create the dedicated demo Supabase user, configure its environment variables, define and test demo data RLS policies, review rate limiting before public release, and test live email confirmation end to end.
+
+### Related records
+- Requirements: Issue #2; PRD authentication requirements.
+- Files/modules: `src/lib/supabase/`, `src/features/identity/`, `src/proxy.ts`, `src/app/(auth)/`, `src/app/auth/callback/route.ts`, `src/app/(dashboard)/layout.tsx`.
+- Supersedes / superseded by: records acceptance of the authentication part of DEC-005; the rest of DEC-005 remains proposed.
+
 ## 4. Decision maintenance rules
 
 - Never delete a historical decision simply because it is no longer current; mark it `superseded` or `rejected`.
